@@ -93,7 +93,10 @@ def ctranspath(weights: str | None):
     import timm
     model = timm.create_model("swin_tiny_patch4_window7_224", embed_layer=ConvStem, pretrained=False, num_classes=0)
     if weights:
-        state = torch.load(weights, map_location="cpu")
+        try:
+            state = torch.load(weights, map_location="cpu", weights_only=False)
+        except TypeError:
+            state = torch.load(weights, map_location="cpu")
         state = state.get("model", state)
         state = {k: v for k, v in state.items() if not k.startswith("head")}
         state = _remap_old_timm_keys(state, set(model.state_dict()))
@@ -232,10 +235,14 @@ def main():
         for s in range(0, len(todo), args.batch):
             for r in todo[s:s + args.batch]:
                 local = os.path.join(args.download_dir, r.file_name)
-                download(f"{GDC}/data/{r.file_id}", local)
-                process_slide(local, args.out, model, args.device)
-                if args.delete:
-                    os.remove(local)
+                try:
+                    download(f"{GDC}/data/{r.file_id}", local)
+                    process_slide(local, args.out, model, args.device)
+                except Exception as err:
+                    print(f"  ERROR {r.file_name}: {err} (skipping; re-run will retry)")
+                finally:
+                    if args.delete and os.path.exists(local):
+                        os.remove(local)
 
 
 if __name__ == "__main__":

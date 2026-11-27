@@ -104,6 +104,16 @@ In the synthetic run the gap was large: genomics-only scored 0.610 pooled but 0.
 per fold. `07_evaluate.py` reports both. Compare against the paper with the pooled number,
 and use the per-fold number for model comparisons.
 
+**F12. `predict_five_fold_cross_validation.py` evaluates each fold checkpoint on 100% of samples (including its own 80% training set).**
+In `CATfusion_model/predict_five_fold_cross_validation.py` (lines 149–299), `val_loader` is built
+over the entire concatenated dataset `mydataset` rather than the held-out fold `test_val`. The
+loop `for iter_k in range(5):` loads each fold's best checkpoint and evaluates it on *all*
+samples (80% training + 20% held-out), and `statistic_cindex_auc.py` averages those five
+numbers. Separately, `models/model_utils.py:81` (`CIndex`) duplicates `elif hazards[j] < hazards[i]:`
+instead of checking `==` for ties (while `CIndex_lifeline` delegates to `lifelines`).
+`official_pytorch/03_run_official_catfusion.py` reports strict held-out 5-fold CV alongside
+`official_all_samples_F12` to quantify this leakage directly.
+
 ## 3. Data-source deviations
 
 | Data | Paper / official code | This repo |

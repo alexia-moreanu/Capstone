@@ -1,0 +1,67 @@
+{
+  "n_common_patients_5omics_pfi": 742,
+  "pfi_events": 96,
+  "pfi_event_rate": 0.1294,
+  "baselines": {
+    "clinical_cox_age_stage": {
+      "per_fold_cindex_mean": 0.6936,
+      "per_fold_cindex_std": 0.0701,
+      "pooled_oof_cindex": 0.6879,
+      "folds": [
+        0.6235,
+        0.7418,
+        0.5987,
+        0.7244,
+        0.7794
+      ]
+    },
+    "pca_cox_rna_seq": {
+      "per_fold_cindex_mean": 0.5862,
+      "per_fold_cindex_std": 0.0885,
+      "pooled_oof_cindex": 0.5845,
+      "folds": [
+        0.5643,
+        0.5437,
+        0.4577,
+        0.6527,
+        0.7125
+      ]
+    },
+    "pca_cox_mirna_seq": {
+      "per_fold_cindex_mean": 0.577,
+      "per_fold_cindex_std": 0.1325,
+      "pooled_oof_cindex": 0.5634,
+      "folds": [
+        0.4533,
+        0.5272,
+        0.4372,
+        0.7071,
+        0.7601
+      ]
+    },
+    "pca_cox_copynumbervariation": {
+      "per_fold_cindex_mean": 0.4868,
+      "per_fold_cindex_std": 0.0633,
+      "pooled_oof_cindex": 0.4836,
+      "folds": [
+        0.4905,
+        0.5901,
+        0.3921,
+        0.4687,
+        0.4926
+      ]
+    },
+    "pca_cox_all_5_omics": {
+      "per_fold_cindex_mean": 0.5835,
+      "per_fold_cindex_std": 0.0759,
+      "pooled_oof_cindex": 0.5797,
+      "folds": [
+        0.5345,
+        0.5833,
+        0.4706,
+        0.6814,
+        0.6476
+      ]
+    }
+  }
+}
