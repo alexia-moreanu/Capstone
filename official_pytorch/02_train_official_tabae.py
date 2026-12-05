@@ -93,13 +93,41 @@ def train_one_omic(omic: str, windows_dir: str, out_root: str, args, device: tor
     out_dir = os.path.join(out_root, f"output{official_name}")
     weights_dir = os.path.join(out_dir, "weights")
     os.makedirs(weights_dir, exist_ok=True)
+    h5_path = os.path.join(out_dir, "len_feature_result.h5")
 
-    # 4:1 train/val split (deterministic)
-    rng = np.random.default_rng(args.seed)
-    perm = rng.permutation(n_samples)
-    n_val = max(1, int(round(n_samples * args.val_fraction)))
-    val_idx = perm[:n_val]
-    train_idx = perm[n_val:]
+    if os.path.exists(h5_path) and not args.force:
+        with h5py.File(h5_path, "r") as hf:
+            shp = tuple(int(x) for x in hf["features"].shape)
+        print(f"\n[{omic}] [cached] skipping training; found {h5_path} with shape={shp} (pass --force to retrain)")
+        return {
+            "n_samples": shp[0],
+            "seq_len": shp[1],
+            "cached": True,
+            "h5_path": h5_path,
+        }
+
+    # Exact Hu et al. (2025) pan-cancer TabAE split: hold out --val-project (default TCGA-TGCT) when present;
+    # otherwise fall back to deterministic 4:1 random split for single-cancer or subset runs.
+    split_mode = f"random_{int(round((1 - args.val_fraction) * 100))}_{int(round(args.val_fraction * 100))}"
+    if args.val_project and "project_ids" in data.files:
+        proj_arr = np.array([str(p) for p in data["project_ids"]])
+        val_mask = proj_arr == args.val_project
+        if 0 < int(val_mask.sum()) < n_samples:
+            val_idx = np.where(val_mask)[0]
+            train_idx = np.where(~val_mask)[0]
+            split_mode = f"held_out_{args.val_project}"
+        else:
+            rng = np.random.default_rng(args.seed)
+            perm = rng.permutation(n_samples)
+            n_val = max(1, int(round(n_samples * args.val_fraction)))
+            val_idx = perm[:n_val]
+            train_idx = perm[n_val:]
+    else:
+        rng = np.random.default_rng(args.seed)
+        perm = rng.permutation(n_samples)
+        n_val = max(1, int(round(n_samples * args.val_fraction)))
+        val_idx = perm[:n_val]
+        train_idx = perm[n_val:]
 
     train_loader = DataLoader(
         TensorDataset(torch.from_numpy(windows[train_idx])),
@@ -141,7 +169,7 @@ def train_one_omic(omic: str, windows_dir: str, out_root: str, args, device: tor
     best_path = os.path.join(weights_dir, "model_checkpoint_best.pth")
     history = []
 
-    print(f"\n[{omic}] Official PyTorch TabAE | N={n_samples} (train={len(train_idx)}, val={len(val_idx)}) "
+    print(f"\n[{omic}] Official PyTorch TabAE | N={n_samples} (train={len(train_idx)}, val={len(val_idx)}, split={split_mode}) "
           f"| tokens={seq_len} | epochs={args.epochs} | device={device}")
 
     for epoch in range(args.epochs):
@@ -197,10 +225,11 @@ def train_one_omic(omic: str, windows_dir: str, out_root: str, args, device: tor
                 feats_list.append(extract_ordered_features(model, batch_x).cpu().numpy())
     feats = np.concatenate(feats_list, axis=0).astype(np.float32)
 
-    h5_path = os.path.join(out_dir, "len_feature_result.h5")
-    with h5py.File(h5_path, "w") as hf:
+    tmp_h5 = h5_path + ".part"
+    with h5py.File(tmp_h5, "w") as hf:
         hf.create_dataset("features", data=feats)
         hf.create_dataset("samplenames", data=np.array([s.encode("utf-8") for s in samplenames]))
+    os.replace(tmp_h5, h5_path)
 
     elapsed = round(time.time() - t0, 1)
     print(f"[{omic}] saved {h5_path} | features={feats.shape} | best_val_mse={best_val_loss:.4f} | {elapsed}s")
@@ -208,6 +237,7 @@ def train_one_omic(omic: str, windows_dir: str, out_root: str, args, device: tor
         "n_samples": int(n_samples),
         "seq_len": int(seq_len),
         "epochs": int(args.epochs),
+        "split_mode": split_mode,
         "initial_val_mse": round(float(history[0]["val_loss"]), 5),
         "best_val_mse": round(float(best_val_loss), 5),
         "final_train_mse": round(float(history[-1]["train_loss"]), 5),
@@ -219,7 +249,7 @@ def train_one_omic(omic: str, windows_dir: str, out_root: str, args, device: tor
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--windows", required=True, help="Directory with <omic>.npz from 01_prepare_official_omics.py")
+    ap.add_argument("--windows", required=True, help="Directory with <omic>.npz from 01_prepare_official_omics.py or 05_build_pancan_trace_and_gdc.py")
     ap.add_argument("--out", required=True, help="Output directory for TabAE weights and len_feature_result.h5")
     ap.add_argument("--omics", nargs="+",
                     default=["rna_seq", "mirna_seq", "copynumbervariation", "dnamethylationvariation", "snp"])
@@ -228,9 +258,12 @@ def main():
     ap.add_argument("--lr", type=float, default=0.001)
     ap.add_argument("--lrf", type=float, default=0.01)
     ap.add_argument("--mask-ratio", type=float, default=0.4)
+    ap.add_argument("--val-project", default="TCGA-TGCT",
+                    help="Held-out cancer type for pan-cancer TabAE validation (paper uses TCGA-TGCT; falls back to --val-fraction if absent)")
     ap.add_argument("--val-fraction", type=float, default=0.2)
     ap.add_argument("--seed", type=int, default=32)
     ap.add_argument("--device", default="auto")
+    ap.add_argument("--force", action="store_true", help="Re-train even if len_feature_result.h5 already exists")
     ap.add_argument("--official-random-order", action="store_true",
                     help="Reproduce Finding F5 (random_masking token shuffle at mask_ratio=0.0)")
     args = ap.parse_args()

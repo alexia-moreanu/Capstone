@@ -37,4 +37,26 @@ python scripts/03_extract_wsi_features.py --manifest data/raw/TCGA-BRCA/manifest
 python official_pytorch/03_run_official_catfusion.py --project TCGA-BRCA --clinical data/official_pytorch/TCGA-BRCA/clinical_pfi.tsv --tabae-dir data/official_pytorch/TCGA-BRCA/tabae --slides-dir data/official_pytorch/TCGA-BRCA/slides --out results/official_pytorch/brca_full --mode full --epochs 100
 ```
 
-For Google Colab Free (T4 GPU + 200 GB Google Drive), open [`notebooks/run_official_pytorch_colab.ipynb`](../notebooks/run_official_pytorch_colab.ipynb).
+For single-cancer Google Colab Free (T4 GPU + 200 GB Drive), open [`notebooks/run_official_pytorch_colab.ipynb`](../notebooks/run_official_pytorch_colab.ipynb).
+
+## Full 31-Cancer Pan-Cancer Pipeline (Table 1 Reproduction)
+
+To reproduce **all 31 TCGA cancers** with **all 5 omics** (`mRNA`, `miRNA`, `CNV`, `DNA Methylation 450K`, `SNP`) and **CTransPath WSI embeddings** without downloading 13.2 TB of raw `.svs` slides:
+
+```bash
+# 1. Stream all 5 PanCanAtlas/Xena omics (41.5 GB 450K streamed in C-chunks via min-heap) + IUCompPath/TRACE ctranspath/5x slides
+python official_pytorch/05_build_pancan_trace_and_gdc.py \
+  --out data/pancan_31 --cache /tmp/raw_pancan --projects all --mag 5x
+
+# 2. Train official PyTorch TabAE on all 5 omics (holding out TCGA-TGCT as validation per Hu et al., 2025)
+python official_pytorch/02_train_official_tabae.py \
+  --windows data/pancan_31/windows --out data/pancan_31/tabae --val-project TCGA-TGCT --epochs 50
+
+# 3. Train & evaluate official PyTorch CATfusion across all 31 cancers (resumable fold-by-fold; outputs table1_comparison.md)
+python official_pytorch/06_train_pancan_official_catfusion.py \
+  --clinical data/pancan_31/clinical_pfi.tsv --tabae-dir data/pancan_31/tabae --slides-dir data/pancan_31/slides \
+  --out results/official_pytorch/pancan_31_coxloss2 --epochs 50 --lr 1e-5 --weight-decay 0.7 --cox-loss CoxLoss2
+```
+
+For Google Colab Free (T4 GPU + 200 GB Drive), open [`notebooks/run_pancan_31cancers_colab.ipynb`](../notebooks/run_pancan_31cancers_colab.ipynb).
+
