@@ -37,7 +37,8 @@ from torch.utils.data import DataLoader, SubsetRandomSampler
 THIS_DIR = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(THIS_DIR, "CATfusion_model"))
 from models.modeling_catfusion import CATfusion, CONFIGS  # noqa: E402
-from models.model_utils import CIndex_lifeline, CoxLoss1, cox_log_rank  # noqa: E402
+from models.model_utils import CIndex_lifeline, CoxLoss1, CoxLoss2, cox_log_rank  # noqa: E402
+from torch.utils.data import Dataset  # noqa: E402
 
 # Reuse dataset helper from 03_run_official_catfusion.py
 sys.path.insert(0, THIS_DIR)
@@ -83,7 +84,87 @@ def safe_cindex(preds: np.ndarray, events: np.ndarray, times: np.ndarray) -> flo
         return None
 
 
-def load_pancan_cohort(clinical_tsv: str, tabae_dir: str, slides_dir: str, omics_names: list[str]):
+class PackedSlideCohortDataset(Dataset):
+    """RAM-cached slide dataset reading a single packed `slides_packed_fp16.h5` file (zero disk I/O per epoch)."""
+
+    def __init__(self, features_fp16: np.ndarray, ranked_int64: np.ndarray, offsets: np.ndarray,
+                 patient_slide_idx: np.ndarray, survtimes: np.ndarray, censors: np.ndarray,
+                 omics_arrays: OrderedDict[str, np.ndarray], deterministic_eval: bool = False, seed: int = 0):
+        self.features_fp16 = features_fp16
+        self.ranked_int64 = ranked_int64
+        self.offsets = offsets
+        self.patient_slide_idx = patient_slide_idx
+        self.survtimes = survtimes.astype(np.float32)
+        self.censors = censors.astype(np.float32)
+        self.omics_concat = np.concatenate(list(omics_arrays.values()), axis=1).astype(np.float32)
+        self.deterministic_eval = deterministic_eval
+        self.seed = seed
+
+    def __len__(self) -> int:
+        return len(self.survtimes)
+
+    def __getitem__(self, item: int):
+        si = int(self.patient_slide_idx[item])
+        a, b = int(self.offsets[si]), int(self.offsets[si + 1])
+        feats = self.features_fp16[a:b]
+        rk = self.ranked_int64[a:b]
+        n = feats.shape[0]
+        rng = np.random.default_rng(self.seed + item) if self.deterministic_eval else np.random.default_rng()
+        idx = rng.choice(n, size=100, replace=(n < 100))
+        order = np.argsort(rk[idx])
+        wsi = feats[idx[order]].astype(np.float32)
+        return (
+            torch.from_numpy(wsi),
+            torch.from_numpy(self.omics_concat[item]),
+            torch.tensor(self.survtimes[item], dtype=torch.float32),
+            torch.tensor(self.censors[item], dtype=torch.float32),
+        )
+
+
+def forward_amp_safe(model, wsi, omics_dict, survtime, censor, cox_loss_type: str, device: torch.device, use_amp: bool):
+    """Run the 12-layer CATfusion transformer in FP16 on CUDA T4 while keeping MLP head + CoxLoss in exact float32."""
+    if not use_amp:
+        return compute_loss(model, wsi, omics_dict, survtime, censor, cox_loss_type, device)
+    with torch.amp.autocast("cuda", dtype=torch.float16):
+        x, _ = model.transformer(wsi, omics_dict)
+    x_f32 = x.float()
+    h = model.mlp(torch.cat((x_f32[:, 0, :], torch.mean(x_f32[:, 1:, :], dim=1)), dim=1))
+    logits = model.head(h) * model.output_range + model.output_shift
+    if cox_loss_type == "CoxLoss2":
+        loss = CoxLoss2(survtime, censor, logits, logits.device)
+    else:
+        loss = CoxLoss1(survtime.cpu().numpy(), censor, logits, device)
+    return loss, logits
+
+
+@torch.no_grad()
+def predict_loader_amp(model, loader, omics_names, token_lens, cox_loss_type, device, use_amp: bool):
+    model.eval()
+    preds, censors, times = [], [], []
+    loss_sum, n_samples = 0.0, 0
+    for wsi, omics, survtime, censor in loader:
+        wsi = wsi.to(device, non_blocking=True)
+        omics = omics.to(device, non_blocking=True)
+        survtime_d = survtime.to(device, non_blocking=True)
+        censor_d = censor.to(device, non_blocking=True)
+        omics_dict = split_omics_tensor(omics, omics_names, token_lens)
+        loss, logits = forward_amp_safe(model, wsi, omics_dict, survtime_d, censor_d, cox_loss_type, device, use_amp)
+        bs = wsi.shape[0]
+        loss_sum += float(loss.item()) * bs
+        n_samples += bs
+        preds.append(logits.detach().cpu().numpy().reshape(-1))
+        censors.append(censor.numpy().reshape(-1))
+        times.append(survtime.numpy().reshape(-1))
+    return (
+        loss_sum / max(1, n_samples),
+        np.concatenate(preds),
+        np.concatenate(censors),
+        np.concatenate(times),
+    )
+
+
+def load_pancan_cohort(clinical_tsv: str, tabae_dir: str, slides_dir: str | None,
+                       omics_names: list[str], slides_packed: str | None = None):
     clin = pd.read_csv(clinical_tsv, sep="\t")
     clin["patient_id"] = clin["bcr_patient_barcode"].astype(str).str[:12]
     clin = clin.drop_duplicates(subset="patient_id", keep="first")
@@ -108,12 +189,25 @@ def load_pancan_cohort(clinical_tsv: str, tabae_dir: str, slides_dir: str, omics
         token_lens[omic] = int(feats.shape[1])
         patient_sets.append(set(p2i.keys()))
 
+    packed_bundle = None
     slide_map = {}
-    for p in sorted(glob.glob(os.path.join(slides_dir, "*.h5"))):
-        pid = os.path.basename(p)[:12]
-        if pid not in slide_map:
-            slide_map[pid] = p
-    patient_sets.append(set(slide_map.keys()))
+    if slides_packed and os.path.exists(slides_packed):
+        t_pk = time.time()
+        with h5py.File(slides_packed, "r") as hf:
+            pk_pids = [s.decode("utf-8") if isinstance(s, bytes) else str(s) for s in hf["patient_ids"][:]]
+            pk_feats = np.array(hf["features"][:], dtype=np.float16)
+            pk_ranked = np.array(hf["ranked"][:], dtype=np.int64)
+            pk_offsets = np.array(hf["offsets"][:], dtype=np.int64)
+        pk_p2i = {pid: i for i, pid in enumerate(pk_pids)}
+        patient_sets.append(set(pk_p2i.keys()))
+        packed_bundle = (pk_feats, pk_ranked, pk_offsets, pk_p2i)
+        print(f"[slides_packed] loaded {len(pk_pids)} slides ({pk_feats.nbytes/1e9:.2f} GB fp16) into RAM in {time.time()-t_pk:.1f}s")
+    else:
+        for p in sorted(glob.glob(os.path.join(slides_dir, "*.h5"))):
+            pid = os.path.basename(p)[:12]
+            if pid not in slide_map:
+                slide_map[pid] = p
+        patient_sets.append(set(slide_map.keys()))
 
     common = sorted(set.intersection(*patient_sets))
     if len(common) < 10:
@@ -123,21 +217,26 @@ def load_pancan_cohort(clinical_tsv: str, tabae_dir: str, slides_dir: str, omics
     projects = cdf["project_id"].astype(str).values
     survtimes = cdf["PFI.time"].values.astype(np.float32)
     censors = cdf["PFI"].values.astype(np.float32)
-    slide_paths = [slide_map[pid] for pid in common]
+    slide_paths = None if packed_bundle is not None else [slide_map[pid] for pid in common]
+    patient_slide_idx = (
+        np.array([packed_bundle[3][pid] for pid in common], dtype=np.int64)
+        if packed_bundle is not None else None
+    )
 
     omics_aligned = OrderedDict()
     for omic in omics_names:
         feats, p2i = omics_loaded[omic]
         omics_aligned[omic] = np.stack([feats[p2i[pid]] for pid in common], axis=0)
 
-    return common, projects, slide_paths, survtimes, censors, omics_aligned, token_lens
+    return common, projects, slide_paths, survtimes, censors, omics_aligned, token_lens, packed_bundle, patient_slide_idx
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--clinical", required=True)
     ap.add_argument("--tabae-dir", required=True)
-    ap.add_argument("--slides-dir", required=True)
+    ap.add_argument("--slides-dir", default=None)
+    ap.add_argument("--slides-packed", default=None, help="Optional single packed slides_packed_fp16.h5 for RAM-cached loading")
     ap.add_argument("--out", required=True)
     ap.add_argument("--omics", nargs="+",
                     default=["rna_seq", "mirna_seq", "copynumbervariation", "dnamethylationvariation", "snp"])
@@ -149,27 +248,34 @@ def main():
     ap.add_argument("--folds", type=int, default=5)
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--device", default="auto")
+    ap.add_argument("--amp", action="store_true", help="Enable CUDA FP16 mixed precision for Transformer (3x faster on T4)")
     args = ap.parse_args()
 
     t0 = time.time()
     set_seed(args.seed)
     device = resolve_device(args.device)
+    use_amp = bool(args.amp and device.type == "cuda")
     os.makedirs(args.out, exist_ok=True)
 
-    patients, projects, slide_paths, survtimes, censors, omics_aligned, token_lens = load_pancan_cohort(
-        args.clinical, args.tabae_dir, args.slides_dir, args.omics
+    patients, projects, slide_paths, survtimes, censors, omics_aligned, token_lens, packed_bundle, patient_slide_idx = load_pancan_cohort(
+        args.clinical, args.tabae_dir, args.slides_dir, args.omics, slides_packed=args.slides_packed
     )
     uniq_projs = sorted(np.unique(projects))
     print(f"=== Pan-Cancer Official PyTorch CATfusion ===")
-    print(f"Patients={len(patients)} | Cancers={len(uniq_projs)} | PFI events={int(censors.sum())} ({censors.mean():.1%}) | device={device}")
+    print(f"Patients={len(patients)} | Cancers={len(uniq_projs)} | PFI events={int(censors.sum())} ({censors.mean():.1%}) | device={device} | amp={use_amp}")
     print(f"Token lengths: {dict(token_lens)}")
 
     config = CONFIGS["CATfusion"].copy_and_resolve_references()
     for omic, tlen in token_lens.items():
         config.omics_feature_len[omic] = tlen
 
-    train_dataset = OfficialCohortDataset(slide_paths, survtimes, censors, omics_aligned, mode="full", deterministic_eval=False)
-    eval_dataset = OfficialCohortDataset(slide_paths, survtimes, censors, omics_aligned, mode="full", deterministic_eval=True, seed=42)
+    if packed_bundle is not None:
+        pk_feats, pk_ranked, pk_offsets, _ = packed_bundle
+        train_dataset = PackedSlideCohortDataset(pk_feats, pk_ranked, pk_offsets, patient_slide_idx, survtimes, censors, omics_aligned, deterministic_eval=False)
+        eval_dataset = PackedSlideCohortDataset(pk_feats, pk_ranked, pk_offsets, patient_slide_idx, survtimes, censors, omics_aligned, deterministic_eval=True, seed=42)
+    else:
+        train_dataset = OfficialCohortDataset(slide_paths, survtimes, censors, omics_aligned, mode="full", deterministic_eval=False)
+        eval_dataset = OfficialCohortDataset(slide_paths, survtimes, censors, omics_aligned, mode="full", deterministic_eval=True, seed=42)
 
     # Exact official stratification: StratifiedKFold(5, random_state=24, shuffle=True) by cancer dataset_id
     le = LabelEncoder()
@@ -180,7 +286,8 @@ def main():
     skf = StratifiedKFold(n_splits=args.folds, random_state=24, shuffle=True)
     splits = list(skf.split(np.zeros(len(patients)), strat_labels))
 
-    all_loader = DataLoader(eval_dataset, batch_size=args.batch_size, shuffle=False)
+    pin = device.type == "cuda"
+    all_loader = DataLoader(eval_dataset, batch_size=args.batch_size, shuffle=False, pin_memory=pin)
     oof_preds = np.zeros(len(patients), dtype=np.float32)
     per_fold_test_preds = {}
     per_fold_all_preds = {}
@@ -203,14 +310,15 @@ def main():
             continue
 
         tf = time.time()
-        train_loader = DataLoader(train_dataset, batch_size=args.batch_size, sampler=SubsetRandomSampler(train_idx))
-        val_loader = DataLoader(eval_dataset, batch_size=args.batch_size, sampler=test_idx, shuffle=False)
+        train_loader = DataLoader(train_dataset, batch_size=args.batch_size, sampler=SubsetRandomSampler(train_idx), pin_memory=pin)
+        val_loader = DataLoader(eval_dataset, batch_size=args.batch_size, sampler=test_idx, shuffle=False, pin_memory=pin)
 
         set_seed(args.seed)
         model = CATfusion(config, zero_head=True, num_classes=1).to(device)
         optimizer = optim.Adam([p for p in model.parameters() if p.requires_grad],
                                lr=args.lr, weight_decay=args.weight_decay)
         scheduler = lr_scheduler.StepLR(optimizer, step_size=50, gamma=1.2)
+        scaler = torch.amp.GradScaler("cuda", enabled=use_amp)
 
         best_val_loss = float("inf")
         history = []
@@ -218,31 +326,35 @@ def main():
             model.train()
             tr_sum, tr_n = 0.0, 0
             for wsi, omics, st, ce in train_loader:
-                wsi, omics, st, ce = wsi.to(device), omics.to(device), st.to(device), ce.to(device)
+                wsi = wsi.to(device, non_blocking=True)
+                omics = omics.to(device, non_blocking=True)
+                st = st.to(device, non_blocking=True)
+                ce = ce.to(device, non_blocking=True)
                 omics_dict = split_omics_tensor(omics, args.omics, token_lens)
-                optimizer.zero_grad()
-                loss, _ = compute_loss(model, wsi, omics_dict, st, ce, args.cox_loss, device)
+                optimizer.zero_grad(set_to_none=True)
+                loss, _ = forward_amp_safe(model, wsi, omics_dict, st, ce, args.cox_loss, device, use_amp)
                 if torch.isfinite(loss):
-                    loss.backward()
-                    optimizer.step()
+                    scaler.scale(loss).backward()
+                    scaler.step(optimizer)
+                    scaler.update()
                     tr_sum += float(loss.item()) * wsi.shape[0]
                     tr_n += wsi.shape[0]
             scheduler.step()
-            val_loss, _, _, _ = predict_loader(model, val_loader, args.omics, token_lens, args.cox_loss, device)
+            val_loss, _, _, _ = predict_loader_amp(model, val_loader, args.omics, token_lens, args.cox_loss, device, use_amp)
             history.append({"epoch": epoch, "train_loss": tr_sum / max(1, tr_n), "val_loss": val_loss})
             if val_loss < best_val_loss:
                 best_val_loss = val_loss
                 torch.save(model.state_dict(), best_ckpt)
             if epoch == 0 or (epoch + 1) % max(1, args.epochs // 5) == 0 or epoch == args.epochs - 1:
-                print(f"  [Fold {k}] ep {epoch+1:3d}/{args.epochs} | tr={history[-1]['train_loss']:.4f} | val={val_loss:.4f}")
+                print(f"  [Fold {k}] ep {epoch+1:3d}/{args.epochs} | tr={history[-1]['train_loss']:.4f} | val={val_loss:.4f} | {time.time()-tf:.0f}s")
 
         pd.DataFrame(history).to_csv(os.path.join(fold_dir, "train_history.csv"), index=False)
 
         if not os.path.exists(best_ckpt):
             torch.save(model.state_dict(), best_ckpt)
         model.load_state_dict(torch.load(best_ckpt, map_location=device))
-        _, test_pred, test_ce, test_st = predict_loader(model, val_loader, args.omics, token_lens, args.cox_loss, device)
-        _, all_pred, _, _ = predict_loader(model, all_loader, args.omics, token_lens, args.cox_loss, device)
+        _, test_pred, test_ce, test_st = predict_loader_amp(model, val_loader, args.omics, token_lens, args.cox_loss, device, use_amp)
+        _, all_pred, _, _ = predict_loader_amp(model, all_loader, args.omics, token_lens, args.cox_loss, device, use_amp)
 
         np.savez_compressed(done_npz, test_idx=test_idx, test_pred=test_pred, all_pred=all_pred)
         oof_preds[test_idx] = test_pred
