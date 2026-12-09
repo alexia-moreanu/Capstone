@@ -1,0 +1,31 @@
+{
+  "n_cancers": 31,
+  "n_patients": 7111,
+  "pfi_events": 2349,
+  "omics": [
+    "rna_seq",
+    "mirna_seq",
+    "copynumbervariation",
+    "dnamethylationvariation",
+    "snp"
+  ],
+  "token_lens": {
+    "rna_seq": 10,
+    "mirna_seq": 1,
+    "copynumbervariation": 25,
+    "dnamethylationvariation": 8,
+    "snp": 10
+  },
+  "hyperparams": {
+    "epochs": 50,
+    "batch_size": 64,
+    "lr": 1e-05,
+    "weight_decay": 0.7,
+    "cox_loss": "CoxLoss2"
+  },
+  "paper_overall_cindex": 0.668,
+  "reproduced_overall_pooled_oof_cindex": 0.6571,
+  "reproduced_mean_across_cancers_oof": 0.5559,
+  "reproduced_mean_across_cancers_F12_leaky": 0.5921,
+  "total_elapsed_sec": 6731.5
+}

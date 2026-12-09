@@ -1,0 +1,47 @@
+{
+  "device": "cuda:0",
+  "omics": {
+    "rna_seq": {
+      "n_samples": 9740,
+      "seq_len": 10,
+      "cached": true,
+      "h5_path": "/content/drive/MyDrive/catfusion_pancan_31/tabae/outputRNA-Seq/len_feature_result.h5"
+    },
+    "mirna_seq": {
+      "n_samples": 9737,
+      "seq_len": 1,
+      "cached": true,
+      "h5_path": "/content/drive/MyDrive/catfusion_pancan_31/tabae/outputmiRNA-Seq/len_feature_result.h5"
+    },
+    "copynumbervariation": {
+      "n_samples": 9893,
+      "seq_len": 25,
+      "cached": true,
+      "h5_path": "/content/drive/MyDrive/catfusion_pancan_31/tabae/outputCopyNumberVariation/len_feature_result.h5"
+    },
+    "dnamethylationvariation": {
+      "n_samples": 8391,
+      "seq_len": 8,
+      "epochs": 50,
+      "split_mode": "held_out_TCGA-TGCT",
+      "initial_val_mse": 1.02851,
+      "best_val_mse": 0.98334,
+      "final_train_mse": 0.99931,
+      "elapsed_sec": 383.0,
+      "h5_path": "/content/drive/MyDrive/catfusion_pancan_31/tabae/outputDNAMethylationVariation/len_feature_result.h5",
+      "token_order": "deterministic_ordered"
+    },
+    "snp": {
+      "n_samples": 9468,
+      "seq_len": 10,
+      "epochs": 50,
+      "split_mode": "held_out_TCGA-TGCT",
+      "initial_val_mse": 0.41166,
+      "best_val_mse": 0.26679,
+      "final_train_mse": 0.55162,
+      "elapsed_sec": 552.2,
+      "h5_path": "/content/drive/MyDrive/catfusion_pancan_31/tabae/outputSNP/len_feature_result.h5",
+      "token_order": "deterministic_ordered"
+    }
+  }
+}
