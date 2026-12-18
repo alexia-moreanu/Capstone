@@ -1,0 +1,8 @@
+{
+  "n_luad_patients": 386,
+  "tabae_max_abs_diff": 3.814697265625e-06,
+  "tabae_mean_abs_diff": 4.1401003159080574e-07,
+  "catfusion_oof_max_abs_diff": 0.0006425380706787109,
+  "catfusion_oof_mean_abs_diff": 4.99425150337629e-05,
+  "catfusion_oof_pearson_r": 0.9999999723920828
+}

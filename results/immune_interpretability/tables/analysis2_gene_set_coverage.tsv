@@ -1,0 +1,9 @@
+set_id	display_name	group	n_curated	n_in_catfusion_10240	n_matched_for_bg	coverage_pct	n_rna_windows_spanned	rna_windows	sample_missing
+immune_cytotoxicity	Cytotoxicity / Effector	immune	10	10	10	100.0	5	3,5,6,7,8	
+immune_exhaustion	T-cell Exhaustion	immune	11	10	10	90.9	6	4,5,6,7,8,9	ENTPD1
+immune_app	Antigen Processing & Pres.	immune	88	46	46	52.3	10	0,1,2,3,4,5,6,7,8,9	B2M,CALR,CANX,CD4,CD74,CREB1,CTSL,CTSS
+immune_tls	Tertiary Lymphoid Structure	immune	29	27	27	93.1	8	1,2,3,4,5,6,7,8	CD40,CD86
+immune_myeloid	Myeloid / Macrophage	immune	103	63	63	61.2	10	0,1,2,3,4,5,6,7,8,9	APP,CALHM2,CD74,CRTC3,FAM76B,FOXP1,GRN,HMGB1
+control_proliferation	Proliferation / Cell Cycle	control	200	26	26	13.0	6	4,5,6,7,8,9	ABL1,AMD1,ARID4A,ATRX,AURKA,BARD1,BCL3,BRCA2
+control_hypoxia	Hypoxia	control	200	105	105	52.5	10	0,1,2,3,4,5,6,7,8,9	ACKR3,AK4,ALDOA,AMPD3,ANKZF1,ANXA2,ATP7A,B3GALT6
+control_stromal	Stromal / ECM	control	275	233	233	84.7	10	0,1,2,3,4,5,6,7,8,9	AGRN,ANOS1,CCN1,CCN2,CCN3,CCN4,CCN5,CCN6

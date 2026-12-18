@@ -1,0 +1,23 @@
+{
+  "n_catfusion_luad_total": 386,
+  "n_complete_case_analysis3": 371,
+  "n_excluded_missing_clinical_or_expr": 15,
+  "n_pfi_events": 150,
+  "n_os_events": 131,
+  "discordance_tail_frac": 0.15,
+  "discordance_cut_low": -0.40665007112375534,
+  "discordance_cut_high": 0.39863013698630134,
+  "group_counts": {
+    "Concordant": 259,
+    "CATfusion-low / Baseline-high": 56,
+    "CATfusion-high / Baseline-low": 56
+  },
+  "prior_baseline_reproducibility": {
+    "pearson_r_cDC1": 0.9999999999999982,
+    "pearson_r_Cytolytic": 0.9999999999999969,
+    "pearson_r_TLS": 0.9999999999999982,
+    "pearson_r_MHC-I": 0.9999999999999818,
+    "pearson_r_Treg": 0.9999999999999989,
+    "n_overlap_with_catfusion_luad": 371
+  }
+}

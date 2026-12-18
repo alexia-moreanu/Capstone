@@ -1,0 +1,202 @@
+[
+  {
+    "resource_id": "catfusion_paper_and_weights",
+    "category": "checkpoint",
+    "name": "CATfusion 5-fold pan-cancer checkpoints (31 TCGA cancers, 386 LUAD OOF)",
+    "citation": "Hu, Y., Li, X., Yi, Y., Huang, Y., Wang, G., & Wang, D. (2025). Deep learning-driven survival prediction in pan-cancer studies by integrating multimodal histology-genomic data. Briefings in Bioinformatics, 26(2), bbaf121.",
+    "identifier": "doi:10.1093/bib/bbaf121 | Drive: catfusion_pancan_31/results_coxloss2_official/{0..4}_fold",
+    "licence": "MIT / research checkpoint (student capstone replication)",
+    "used_in": "All",
+    "notes": "5-fold StratifiedKFold(random_state=24) trained on 7,111 patients across 31 TCGA cancers (PFI, CoxLoss2, 50 epochs, lr=1e-5, wd=0.7); each LUAD patient evaluated strictly with its held-out fold checkpoint (see REPLICATION.md F2 for val-loss selection)."
+  },
+  {
+    "resource_id": "trace_ctranspath_5x",
+    "category": "dataset",
+    "name": "IUCompPath/TRACE TCGA-LUAD CTransPath 5x patch embeddings & coordinates",
+    "citation": "Wang, X., Yang, S., Zhang, J., Wang, M., Zhang, J., Yang, W., Huang, J., & Han, X. (2022). Transformer-based unsupervised contrastive learning for histopathological image classification (CTransPath). Medical Image Analysis, 81, 102559; packaged in IUCompPath/TRACE.",
+    "identifier": "https://huggingface.co/datasets/IUCompPath/TRACE (data/TCGA-LUAD/ctranspath/5x)",
+    "licence": "Dataset card / TCGA open-access derived features",
+    "used_in": "Analysis 1, Analysis 3",
+    "notes": "768-d CTransPath features and level-0 pixel coords; 256 px at 5x (~2048 px at 40x), <=200 patches/slide."
+  },
+  {
+    "resource_id": "tcga_cdr_clinical",
+    "category": "dataset",
+    "name": "TCGA Pan-Cancer Clinical Data Resource (TCGA-CDR)",
+    "citation": "Liu, J., Lichtenberg, T., Hoadley, K. A., Poisson, L. M., Lazar, A. J., Cherniack, A. D., et al. (2018). An Integrated TCGA Pan-Cancer Clinical Data Resource to Drive High-Quality Survival Outcome Analytics. Cell, 173(2), 400-416.e11.",
+    "identifier": "doi:10.1016/j.cell.2018.02.052 | GDC: 1b5f413e-a8d1-4d10-92eb-7c4ae739ed81",
+    "licence": "TCGA Open Access",
+    "used_in": "Analysis 3",
+    "notes": "Supplies PFI, PFI.time (CATfusion endpoint), OS, OS.time, age, gender, and AJCC pathologic stage."
+  },
+  {
+    "resource_id": "pancan_rna_ebplusplus",
+    "category": "dataset",
+    "name": "TCGA PanCanAtlas batch-adjusted RNA-seq (EBPlusPlusAdjustPANCAN)",
+    "citation": "Hoadley, K. A., Yau, C., Hinoue, T., Wolf, D. M., Lazar, A. J., Drill, E., et al. (2018). Cell-of-Origin Patterns Dominate the Molecular Classification of 10,000 Tumors from 33 Types of Cancer. Cell, 173(2), 291-304.e6.",
+    "identifier": "doi:10.1016/j.cell.2018.03.022 | GDC: 3586c0da-64d0-4b74-a449-5ff4d9136611",
+    "licence": "TCGA Open Access",
+    "used_in": "Analysis 2",
+    "notes": "Input matrix for TabAE RNA-seq 10x1024 CV-ranked gene windows (catfusion_pancan_31/data/windows/rna_seq.npz)."
+  },
+  {
+    "resource_id": "xena_luad_star_tpm",
+    "category": "dataset",
+    "name": "GDC TCGA-LUAD STAR-TPM expression & GENCODE v36 probemap (UCSC Xena)",
+    "citation": "Goldman, M. J., Craft, B., Hastie, M., Repe\u010dka, K., McDade, F., Kamath, A., et al. (2020). Visualizing and interpreting cancer genomics data via the Xena platform. Nature Biotechnology, 38(6), 675-678.",
+    "identifier": "doi:10.1038/s41587-020-0546-8 | https://gdc.xenahubs.net/download/TCGA-LUAD.star_tpm.tsv.gz",
+    "licence": "TCGA Open Access / UCSC Xena",
+    "used_in": "Analysis 2, Analysis 3",
+    "notes": "Raw log2(TPM+1) LUAD expression used for (1) expression-mean and variance-matched background sampling in Analysis 2, and (2) fold-strict immune signature scoring in Analysis 3."
+  },
+  {
+    "resource_id": "idc_sbu_til_maps_abousamra2022",
+    "category": "til_map",
+    "name": "TCGA-SBU-TIL-Maps (Abousamra et al. 2022 Inception-V4 Fractional & Binary TIL maps)",
+    "citation": "Abousamra, S., Gupta, R., Hou, L., Batiste, R., Zhao, T., Shankar, A., Rao, A., Chen, C., Samaras, D., Kurc, T., & Saltz, J. (2022). Deep Learning-Based Mapping of Tumor Infiltrating Lymphocytes in Whole Slide Images of 23 Types of Cancer. Frontiers in Oncology, 11, 806603.",
+    "identifier": "doi:10.3389/fonc.2021.806603 | IDC Zenodo doi:10.5281/zenodo.16966286",
+    "licence": "CC BY 4.0",
+    "used_in": "Analysis 1, Analysis 3",
+    "notes": "Primary continuous TIL probability maps (50x50 um grid, DICOM SEG PixelSpacing=[0.05,0.05] mm/px); covers 386/386 CATfusion LUAD patients. Note: Inception-V4 CNN training included ~19 manually annotated LUAD WSIs (Section 2.1 of paper)."
+  },
+  {
+    "resource_id": "tcia_sbu_til_maps_saltz2018",
+    "category": "til_map",
+    "name": "TIL-WSI-TCGA (Saltz et al. 2018 Custom CNN Binary TIL maps, sensitivity check)",
+    "citation": "Saltz, J., Gupta, R., Hou, L., Kurc, T., Singh, P., Nguyen, V., et al. (2018). Spatial Organization and Molecular Correlation of Tumor-Infiltrating Lymphocytes Using Deep Learning on Pathology Images. Cell Reports, 23(1), 181-193.e7.",
+    "identifier": "doi:10.1016/j.celrep.2018.03.086 | TCIA doi:10.7937/K9/TCIA.2018.Y75F9W1",
+    "licence": "CC BY 3.0 (original TCIA) / CC BY 4.0 (IDC DICOM harmonization)",
+    "used_in": "Analysis 1",
+    "notes": "Secondary binary TIL map (50x50 um) used as sensitivity check alongside Abousamra 2022 probability maps."
+  },
+  {
+    "resource_id": "idc_tcga_luad_wsi_headers",
+    "category": "dataset",
+    "name": "NCI Imaging Data Commons TCGA-LUAD DICOM Slide Microscopy headers & thumbnails",
+    "citation": "Fedorov, A., Longabaugh, W. J. R., Pot, D., Clunie, D. A., Pieper, S. D., Gibbs, D. L., et al. (2023). National Cancer Institute Imaging Data Commons: Toward Transparency, Reproducibility, and Scalability in Imaging Artificial Intelligence. RadioGraphics, 43(12), e230180.",
+    "identifier": "doi:10.1148/rg.230180 | https://portal.imaging.datacommons.cancer.gov/",
+    "licence": "TCGA Open Access / CC BY 3.0",
+    "used_in": "Analysis 1",
+    "notes": "Supplies exact level-0 PixelSpacing (mm/px), WSI dimensions, and low-res H&E thumbnails for alignment verification."
+  },
+  {
+    "resource_id": "attention_rollout_method",
+    "category": "method",
+    "name": "Attention Rollout for Transformer token importance",
+    "citation": "Abnar, S., & Zuidema, W. (2020). Quantifying Attention Flow in Transformers. Proceedings of the 58th Annual Meeting of the Association for Computational Linguistics (ACL), 4190-4197.",
+    "identifier": "doi:10.18653/v1/2020.acl-main.385",
+    "licence": "CC BY 4.0",
+    "used_in": "Analysis 1, Analysis 2",
+    "notes": "Used to aggregate multi-layer residual attention from [CLS] to slide patches and genomic tokens."
+  },
+  {
+    "resource_id": "integrated_gradients_method",
+    "category": "method",
+    "name": "Integrated Gradients for end-to-end gene attribution through frozen TabAE -> CATfusion",
+    "citation": "Sundararajan, M., Taly, A., & Yan, Q. (2017). Axiomatic Attribution for Deep Networks. Proceedings of the 34th International Conference on Machine Learning (ICML), PMLR 70:3319-3328.",
+    "identifier": "https://proceedings.mlr.press/v70/sundararajan17a.html",
+    "licence": "Open Access",
+    "used_in": "Analysis 2",
+    "notes": "Resolves gene-level sensitivity across the 10,240 input RNA genes despite TabAE's 1,024-gene window bottleneck."
+  },
+  {
+    "resource_id": "prior_immune_cox_baseline",
+    "category": "method",
+    "name": "Prior TCGA-LUAD immune-signature Cox baseline (IL18106 Assignment 1)",
+    "citation": "Moreanu, A. (2026). Immune signatures as an interpretable survival baseline in TCGA-LUAD (cDC1, Cytolytic, TLS, MHC-I, Treg). Repository: alexia-moreanu/Capstone (immune_baseline/).",
+    "identifier": "immune_baseline/immune_signatures.py | immune_baseline/results/luad_immune_scores.tsv",
+    "licence": "MIT (Capstone repository)",
+    "used_in": "Analysis 3",
+    "notes": "Refit on CATfusion's exact 5-fold CV splits (primary on PFI; OS reported as sensitivity check)."
+  },
+  {
+    "resource_id": "threshold_top_decile_and_fdr",
+    "category": "threshold",
+    "name": "Within-slide top-decile (90th percentile) attention cutoff & Benjamini-Hochberg FDR",
+    "citation": "Benjamini, Y., & Hochberg, Y. (1995). Controlling the False Discovery Rate: A Practical and Powerful Approach to Multiple Testing. Journal of the Royal Statistical Society: Series B, 57(1), 289-300.",
+    "identifier": "doi:10.1111/j.2517-6161.1995.tb02031.x",
+    "licence": "Standard statistical method",
+    "used_in": "All",
+    "notes": "Top decile = top 10 of 100 patches per slide (pre-specified in assignment design); BH-FDR q < 0.05 across gene sets."
+  },
+  {
+    "resource_id": "geneset_immune_cytotoxicity",
+    "category": "gene_set",
+    "name": "Cytotoxicity / Effector (immune, n=10 genes)",
+    "citation": "Danaher, P., Warren, S., Dennis, L., D'Amico, L., White, A., Disis, M. L., et al. (2017). Gene expression markers of Tumor Infiltrating Leukocytes. J Immunother Cancer, 5, 18 (Table 1 Cytotoxic cells; subsumes Rooney et al., 2015, Cell, 160:48-61 GZMA/PRF1).",
+    "identifier": "doi:10.1186/s40425-017-0215-8 | PMC5319024",
+    "licence": "CC BY 4.0",
+    "used_in": "Analysis 2, Analysis 3",
+    "notes": "10 canonical NK/CD8 cytolytic effector genes."
+  },
+  {
+    "resource_id": "geneset_immune_exhaustion",
+    "category": "gene_set",
+    "name": "T-cell Exhaustion (immune, n=11 genes)",
+    "citation": "Guo, X., Zhang, Y., Zheng, L., Zheng, C., Song, J., Zhang, Q., et al. (2018). Global characterization of T cells in non-small-cell lung cancer by single-cell sequencing. Nature Medicine, 24(7), 978-985; Zheng, C., et al. (2017). Cell, 169(7), 1342-1356; Danaher, P., et al. (2017). J Immunother Cancer, 5, 18 (Table 1 Exhausted CD8).",
+    "identifier": "PMID:29942094 | PMID:28622514 | PMC5319024",
+    "licence": "Published literature marker set",
+    "used_in": "Analysis 2, Analysis 3",
+    "notes": "11 coinhibitory receptor and terminal-differentiation markers."
+  },
+  {
+    "resource_id": "geneset_immune_app",
+    "category": "gene_set",
+    "name": "Antigen Processing & Pres. (immune, n=88 genes)",
+    "citation": "Kanehisa, M., & Goto, S. (2000). KEGG: Kyoto Encyclopedia of Genes and Genomes. Nucleic Acids Research, 28(1), 27-30; MSigDB C2:CP:KEGG_LEGACY.",
+    "identifier": "MSigDB:M16004 (KEGG_ANTIGEN_PROCESSING_AND_PRESENTATION)",
+    "licence": "MSigDB / KEGG Legacy (CC BY 4.0 via MSigDB)",
+    "used_in": "Analysis 2, Analysis 3",
+    "notes": "Note: core MHC-I genes (HLA-A/B/C, B2M, TAP1) are absent from CATfusion's 10,240 high-CV RNA genes."
+  },
+  {
+    "resource_id": "geneset_immune_tls",
+    "category": "gene_set",
+    "name": "Tertiary Lymphoid Structure (immune, n=29 genes)",
+    "citation": "Coppola, D., Nebozhyn, M., Khalil, F., Dai, H., Yeatman, T., Loboda, A., & Mul\u00e9, J. J. (2011). Am J Pathol, 179(1), 37-45 (12-chemokine TLS); Cabrita, R., et al. (2020). Nature, 577, 561-565 (9-gene TLS); Mattiuz, R., et al. (2024). Dendritic cells type 1 control the formation, maintenance, and function of tertiary lymphoid structures in cancer. bioRxiv.",
+    "identifier": "PMC3123872 | PMID:31942071 | bioRxiv:10.1101/2024.12.27.628014",
+    "licence": "Published literature marker set / bioRxiv preprint",
+    "used_in": "Analysis 2, Analysis 3",
+    "notes": "29-gene union of 12-chemokine TLS, 9-gene TLS, and cDC1-TLS maintenance axis (Session 12)."
+  },
+  {
+    "resource_id": "geneset_immune_myeloid",
+    "category": "gene_set",
+    "name": "Myeloid / Macrophage (immune, n=103 genes)",
+    "citation": "Ashburner, M., et al. (2000). Gene Ontology: tool for the unification of biology. Nature Genetics, 25(1), 25-29; MSigDB C5:GO:BP (GO:0042116).",
+    "identifier": "MSigDB:M13410 (GOBP_MACROPHAGE_ACTIVATION)",
+    "licence": "CC BY 4.0 (Gene Ontology / MSigDB)",
+    "used_in": "Analysis 2, Analysis 3",
+    "notes": "103 macrophage activation and myeloid innate immunity genes."
+  },
+  {
+    "resource_id": "geneset_control_proliferation",
+    "category": "gene_set",
+    "name": "Proliferation / Cell Cycle (control, n=200 genes)",
+    "citation": "Liberzon, A., Birger, C., Thorvaldsd\u00f3ttir, H., Ghandi, M., Mesirov, J. P., & Tamayo, P. (2015). The Molecular Signatures Database Hallmark Gene Set Collection. Cell Systems, 1(6), 417-425.",
+    "identifier": "MSigDB:M5901 (HALLMARK_G2M_CHECKPOINT) | PMID:26771021",
+    "licence": "CC BY 4.0 (MSigDB Hallmark)",
+    "used_in": "Analysis 2, Analysis 3",
+    "notes": "Non-immune discriminating control; only 26/200 survive CATfusion's top-10,240 CV filter."
+  },
+  {
+    "resource_id": "geneset_control_hypoxia",
+    "category": "gene_set",
+    "name": "Hypoxia (control, n=200 genes)",
+    "citation": "Liberzon, A., Birger, C., Thorvaldsd\u00f3ttir, H., Ghandi, M., Mesirov, J. P., & Tamayo, P. (2015). The Molecular Signatures Database Hallmark Gene Set Collection. Cell Systems, 1(6), 417-425.",
+    "identifier": "MSigDB:M5891 (HALLMARK_HYPOXIA) | PMID:26771021",
+    "licence": "CC BY 4.0 (MSigDB Hallmark)",
+    "used_in": "Analysis 2, Analysis 3",
+    "notes": "Non-immune discriminating control (tumour-intrinsic metabolic/hypoxic stress)."
+  },
+  {
+    "resource_id": "geneset_control_stromal",
+    "category": "gene_set",
+    "name": "Stromal / ECM (control, n=275 genes)",
+    "citation": "Naba, A., Clauser, K. R., Hoersch, S., Liu, H., Carr, S. A., & Hynes, R. O. (2012). The Matrisome: In Silico Definition and In Vivo Characterization by Proteomics of Normal and Tumor Extracellular Matrices. Mol Cell Proteomics, 11(4), M111.014647.",
+    "identifier": "MSigDB:M5884 (NABA_CORE_MATRISOME) | PMID:22159717",
+    "licence": "CC BY 4.0 (MSigDB C2:CP)",
+    "used_in": "Analysis 2, Analysis 3",
+    "notes": "Non-immune discriminating control (core extracellular matrix / stromal remodelling)."
+  }
+]

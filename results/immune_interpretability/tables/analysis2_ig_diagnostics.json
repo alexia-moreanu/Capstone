@@ -1,0 +1,10 @@
+{
+  "n_rna_genes_in_model": 10240,
+  "n_rna_genes_with_xena_stats": 8654,
+  "trained_completeness_err_median": 0.0001523220562376082,
+  "trained_completeness_err_max": 0.011078666895627975,
+  "trained_delta_f_abs_median": 0.004530191421508789,
+  "random_completeness_err_median": 0.004791361279785633,
+  "spearman_ig_vs_grad_x_input": 0.943934321318651,
+  "spearman_trained_vs_random_ig": 0.6129610636203948
+}

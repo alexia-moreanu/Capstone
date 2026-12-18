@@ -1,0 +1,17 @@
+{
+  "n_luad_total": 386,
+  "n_exact_slide_matched_frac": 386,
+  "n_exact_slide_matched_saltz": 385,
+  "min_in_bounds_frac": 1.0,
+  "mean_in_bounds_frac": 1.0,
+  "max_aspect_ratio_err": 0.009077470766509744,
+  "median_box_size_til_px": 11.29,
+  "n_physical_mpp_transform": 386,
+  "shuffle_perm_n": 1000,
+  "shuffle_perm_mean_of_means": 6.840114188833013e-05,
+  "shuffle_perm_sd_of_means": 0.0023666402536787765,
+  "shuffle_perm_95pct_low": -0.0046297514694742855,
+  "shuffle_perm_95pct_high": 0.004697074485011399,
+  "shuffle_empirical_two_sided_p": 0.000999000999000999,
+  "til_cnn_training_overlap_note": "Abousamra et al. (2022) Section 2.1 reports ~19 manually annotated TCGA-LUAD WSIs were included in Inception-V4 TIL-CNN training (~5% of our matched LUAD slides). Exact training slide IDs are not enumerated in the public GitHub repository; a 5%-trimmed cohort robustness check is included in summary_df."
+}

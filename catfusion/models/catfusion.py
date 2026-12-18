@@ -86,11 +86,15 @@ class BidirectionalAttention(nn.Module):
         qi, ki, vi = h("query", img), h("key", img), h("value", img)
         qg, kg, vg = h("query_text", gen), h("key_text", gen), h("value_text", gen)
 
-        img_img, probs = Attend(c.attention_dropout)(qi, ki, vi, deterministic)
-        gen_gen, _ = Attend(c.attention_dropout)(qg, kg, vg, deterministic)
-        img_gen, _ = Attend(c.attention_dropout)(qi, kg, vg, deterministic)  # image asks genomics
-        gen_img, _ = Attend(c.attention_dropout)(qg, ki, vi, deterministic)  # genomics asks image
-        self.sow("intermediates", "attention", probs)
+        img_img, probs_ii = Attend(c.attention_dropout)(qi, ki, vi, deterministic)
+        gen_gen, probs_gg = Attend(c.attention_dropout)(qg, kg, vg, deterministic)
+        img_gen, probs_ig = Attend(c.attention_dropout)(qi, kg, vg, deterministic)  # image asks genomics
+        gen_img, probs_gi = Attend(c.attention_dropout)(qg, ki, vi, deterministic)  # genomics asks image
+        self.sow("intermediates", "attention", probs_ii)
+        self.sow("intermediates", "attn_img_img", probs_ii)
+        self.sow("intermediates", "attn_gen_gen", probs_gg)
+        self.sow("intermediates", "attn_img_gen", probs_ig)
+        self.sow("intermediates", "attn_gen_img", probs_gi)
 
         out = nn.Dense(c.hidden, name="out")  # shared, as in the official code
         img = out(merge_heads((img_img + img_gen) / 2))
