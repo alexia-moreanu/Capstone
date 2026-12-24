@@ -20,7 +20,7 @@ sections of the capstone paper.
 | Cross-validation | 5-fold, "five replicates" | `StratifiedKFold(5, shuffle, random_state=24)` | `make_folds()` |
 | Metrics | C-index, survival AUC, KM + log-rank at median | lifelines `concordance_index`, log-rank at median | `catfusion/metrics.py` (C-index matches scikit-survival; log-rank matches `compare_survival`) |
 | Baselines | AttMIL-WSI, AttMIL-Genomic; concat / Kronecker / low-rank; RSF, Lasso-Cox, Cox on clinical covariates | not released | `catfusion/models/baselines.py`, `scripts/06_classical_baselines.py` |
-| Interpretability | attention heatmaps, HoVer-Net cell types | not released | not implemented (out of scope for the proposal) |
+| Interpretability | attention heatmaps, HoVer-Net cell types | not released | pure-JAX Attention Rollout + Integrated Gradients + external TIL map validation (`immune_interpretability/`, attention sowing in `catfusion/models/catfusion.py`) |
 
 `tests/test_core.py` checks the pieces the replication depends on: the Cox losses against
 their definitions, the C-index and log-rank test against scikit-survival, the size of the
@@ -128,9 +128,11 @@ types since then, so expect small differences in sample counts. Report the count
 - [x] Evaluation: C-index, survival AUC, KM/log-rank, paired bootstrap, gap recovered
 - [x] Data scripts: GDC download, omics preprocessing, SISH + CTransPath slide features
 - [x] End-to-end run on a synthetic cohort (`results/synthetic_smoke_test/`)
-- [ ] Download TCGA-BRCA and extract slide features (needs a machine with GDC access; slides take hundreds of GB)
-- [ ] SQ1/SQ2 replication on real TCGA-BRCA data
-- [ ] SQ3/SQ4 on TCGA-BRCA and TCGA-LUAD
+- [x] TCGA-LUAD interpretable 18-gene / 5-signature Cox baseline (`immune_baseline/`, `N = 485`)
+- [x] 1-to-1 PyTorch→Flax weight conversion and parity audit on 5-fold pan-cancer checkpoints (`TabAE max |diff| = 3.81e-6`, `CATfusion OOF r = 0.999999972`)
+- [x] Pure-JAX TCGA-LUAD immune-interpretability suite (`immune_interpretability/`, `N = 386` / `N = 371`, `22/22` tests passing, Figures 1–4 & provenance under `results/immune_interpretability/`)
+- [ ] Download TCGA-BRCA and extract slide features locally for full BRCA retraining (needs GDC access; slides take hundreds of GB)
+- [ ] SQ1/SQ2 standalone retraining on real TCGA-BRCA data
+- [ ] SQ3/SQ4 missing-modality extensions on TCGA-BRCA and TCGA-LUAD
 
-The synthetic results show that the code runs end to end and recovers the planted signal.
-They are **not** a replication result.
+The synthetic results show that the training pipeline runs end to end and recovers the planted signal; they are **not** a replication result. The real TCGA-LUAD empirical results in `results/immune_interpretability/` evaluate held-out folds of the trained 5-fold pan-cancer checkpoints converted 1-to-1 to Flax.
